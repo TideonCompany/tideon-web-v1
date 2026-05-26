@@ -9,7 +9,7 @@ const SEED: OrderRecord[] = [
     orderCode: 'TIDEON-RR1004C',
     currentStage: 'production',
     orderDate: '2025-05-08',
-    estimatedCompletionDate: '2025-05-14T23:59:00',
+    estimatedCompletionDate: '2026-06-08T23:59:00',
     localDelivery: true,
     customerNote:
       'Your order is now in production. We will notify you when it is ready for delivery.',
