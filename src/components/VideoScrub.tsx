@@ -203,6 +203,7 @@ export default function VideoIntro() {
               intro="none"
               introDuration={2}
               clickKick
+              draggable={false}
               guides={false}
               sweep={titleLive}
             />
