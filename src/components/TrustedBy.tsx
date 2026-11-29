@@ -57,7 +57,7 @@ function TiltCard({
         onMouseLeave={handleMouseLeave}
         onClick={onClick}
         style={{ rotateX: expanded ? 0 : rotateX, rotateY: expanded ? 0 : rotateY, transformStyle: 'preserve-3d' }}
-        className={`relative glass-card bg-[#f5f5f7] dark:bg-[#111113] rounded-[24px] p-8 cursor-pointer group overflow-hidden transition-all duration-300 ${
+        className={`relative glass-card partner-card bg-[#f5f5f7] dark:bg-[#111113] rounded-[24px] p-8 cursor-pointer group overflow-hidden transition-all duration-300 ${
           expanded
             ? 'border-2 border-[#00F5D1] shadow-[0_0_40px_rgba(0,245,209,0.15)]'
             : 'border border-black/[0.1] dark:border-white/[0.08]'
@@ -83,6 +83,7 @@ function TiltCard({
                 fill
                 style={{ objectFit: 'contain', objectPosition: 'center' }}
                 sizes="210px"
+                draggable={false}
               />
             </div>
           </div>
@@ -112,6 +113,70 @@ export default function TrustedBy() {
 
   function handleCardClick(name: string) {
     setExpanded((prev) => (prev === name ? null : name))
+  }
+
+  // Mouse drag-to-scroll for the strip. Touch and trackpads use the browser's own scrolling.
+  const stripRef = useRef<HTMLDivElement>(null)
+  const drag = useRef({ active: false, moved: false, startX: 0, startLeft: 0, lastX: 0, lastT: 0, v: 0, raf: 0 })
+
+  function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    const el = stripRef.current
+    const d = drag.current
+    d.moved = false
+    if (!el || e.pointerType !== 'mouse' || e.button !== 0) return
+    cancelAnimationFrame(d.raf)
+    d.active = true
+    d.startX = d.lastX = e.clientX
+    d.startLeft = el.scrollLeft
+    d.lastT = performance.now()
+    d.v = 0
+  }
+
+  function onPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    const el = stripRef.current
+    const d = drag.current
+    if (!el || !d.active) return
+    const dx = e.clientX - d.startX
+    if (!d.moved) {
+      if (Math.abs(dx) < 6) return
+      d.moved = true
+      el.setPointerCapture(e.pointerId)
+      el.style.cursor = 'grabbing'
+    }
+    el.scrollLeft = d.startLeft - dx
+    const now = performance.now()
+    const dt = now - d.lastT
+    if (dt > 0) d.v = 0.7 * ((e.clientX - d.lastX) / dt) + 0.3 * d.v
+    d.lastX = e.clientX
+    d.lastT = now
+  }
+
+  function endDrag(e: React.PointerEvent<HTMLDivElement>) {
+    const el = stripRef.current
+    const d = drag.current
+    if (!el || !d.active) return
+    d.active = false
+    if (!d.moved) return
+    if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId)
+    el.style.cursor = ''
+    if (performance.now() - d.lastT > 80) return   // pointer was resting — no glide
+    let last = performance.now()
+    const glide = (now: number) => {
+      const dt = Math.min(32, now - last)
+      last = now
+      el.scrollLeft -= d.v * dt
+      d.v *= Math.pow(0.94, dt / 16)
+      if (Math.abs(d.v) > 0.02) d.raf = requestAnimationFrame(glide)
+    }
+    d.raf = requestAnimationFrame(glide)
+  }
+
+  // A drag must not also count as a click on the card underneath
+  function onClickCapture(e: React.MouseEvent<HTMLDivElement>) {
+    if (!drag.current.moved) return
+    drag.current.moved = false
+    e.preventDefault()
+    e.stopPropagation()
   }
 
   return (
@@ -148,27 +213,28 @@ export default function TrustedBy() {
         </div>
       </div>
 
-      {/* Draggable scroll strip */}
-      <div className="relative">
-        <motion.div
-          drag="x"
-          dragConstraints={{ right: 0, left: -(280 + 20) * (looped.length - 1) }}
-          dragTransition={{ bounceStiffness: 300, bounceDamping: 30 }}
-          dragElastic={0.1}
-          whileDrag={{ cursor: 'grabbing' }}
-          className="flex gap-5 px-10 cursor-grab"
-          style={{ width: 'max-content' }}
-        >
-          {looped.map((logo, i) => (
-            <div key={`${logo.name}-${i}`} className="w-[280px] flex-shrink-0">
-              <TiltCard
-                logo={logo}
-                onClick={() => handleCardClick(`${logo.name}-${i}`)}
-                expanded={expanded === `${logo.name}-${i}`}
-              />
-            </div>
-          ))}
-        </motion.div>
+      {/* Scroll strip — native horizontal scrolling (touch swipe, trackpad, shift+wheel) plus mouse drag */}
+      <div
+        ref={stripRef}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onClickCapture={onClickCapture}
+        onDragStart={(e) => e.preventDefault()}
+        className="partner-strip flex gap-5 px-6 md:px-10 py-12 -my-12 overflow-x-auto cursor-grab select-none"
+      >
+        {looped.map((logo, i) => (
+          <div key={`${logo.name}-${i}`} className="w-[280px] flex-shrink-0">
+            <TiltCard
+              logo={logo}
+              onClick={() => handleCardClick(`${logo.name}-${i}`)}
+              expanded={expanded === `${logo.name}-${i}`}
+            />
+          </div>
+        ))}
+        {/* keeps the end padding after the last card in every browser */}
+        <div className="w-px flex-shrink-0" aria-hidden />
       </div>
 
       {/* Hint text */}
