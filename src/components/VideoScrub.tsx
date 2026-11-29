@@ -1,11 +1,37 @@
 'use client'
 
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import TechText from './TechText'
+
+// Wordmark (TechText) settings
+const WORDMARK_INK  = '#1d1d1f'   // letter colour — same charcoal the heading always used
+const WORDMARK_TEAL = '#00897b'   // mid tone of the PRINTS gradient — selection frame, specks, labels
+const WORDMARK_PAD  = 44          // px of canvas above/below the heading so the hover effects aren't clipped
+
+// Same sizing the text heading used: clamp(56px, 14vw, 118px)
+const wordmarkSize = () => Math.min(118, Math.max(56, window.innerWidth * 0.14))
 
 export default function VideoIntro() {
   const containerRef = useRef<HTMLDivElement>(null)
   const videoRef    = useRef<HTMLVideoElement>(null)
   const videoWrapRef = useRef<HTMLDivElement>(null)
+
+  const [wordSize, setWordSize]   = useState(wordmarkSize)
+  // false once the intro has faded out — stops the wordmark animating / catching the cursor while invisible
+  const [titleLive, setTitleLive] = useState(true)
+
+  // Wordmark only — independent of the video scroll logic below
+  useEffect(() => {
+    const onResize = () => setWordSize(wordmarkSize())
+    const onScroll = () => setTitleLive(window.scrollY < window.innerHeight * 1.08)
+    onScroll()
+    window.addEventListener('resize', onResize, { passive: true })
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('resize', onResize)
+      window.removeEventListener('scroll', onScroll)
+    }
+  }, [])
 
   // Runs before first paint — guaranteed to apply before user sees anything
   useLayoutEffect(() => {
@@ -141,20 +167,46 @@ export default function VideoIntro() {
         className="select-none"
       >
         <h1
-          className="font-black text-[#1d1d1f]"
+          aria-label="TIDEON"
           style={{
-            fontFamily: 'var(--font-outfit), Outfit, system-ui, sans-serif',
-            fontWeight: 900,
-            fontSize: 'clamp(56px, 14vw, 118px)',
-            lineHeight: 0.95,
-            letterSpacing: '-0.04em',
+            position: 'relative',
+            zIndex: 2,
+            width: '100%',
+            height: wordSize * 0.95,   // same slot the text heading occupied (line-height 0.95)
             margin: 0,
             padding: 0,
-            textAlign: 'center',
-            width: '100%',
+            color: WORDMARK_INK,
+            fontFamily: 'var(--font-outfit), Outfit, system-ui, sans-serif',
           }}
         >
-          TIDEON
+          <div
+            style={{
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              top: -WORDMARK_PAD,
+              bottom: -WORDMARK_PAD,
+              pointerEvents: titleLive ? 'auto' : 'none',
+            }}
+          >
+            <TechText
+              text="TIDEON"
+              fontWeight={900}
+              fontSize={wordSize}
+              letterSpacing={-0.04}
+              color={WORDMARK_INK}
+              accentColor={WORDMARK_TEAL}
+              reveal="letter"
+              dashLength={4}
+              dashGap={2}
+              specks={15}
+              intro="none"
+              introDuration={2}
+              clickKick
+              guides={false}
+              sweep={titleLive}
+            />
+          </div>
         </h1>
         <span
           style={{

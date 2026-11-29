@@ -25,12 +25,13 @@ export default function Home() {
       <ShopTile />
 
       {/* Site content scrolls over the video */}
-      <main className="relative overflow-x-hidden max-w-[2000px] mx-auto" style={{ zIndex: 1 }}>
+      {/* pointer-events-none: lets the cursor reach the interactive TIDEON wordmark in the fixed intro underneath */}
+      <main className="relative overflow-x-hidden max-w-[2000px] mx-auto pointer-events-none" style={{ zIndex: 1 }}>
         {/* Spacer — extra tall on mobile so video plays out fully */}
         <div className="bg-transparent mobile-spacer" style={{ height: '162vh' }} />
 
         {/* Rest of site has its own background */}
-        <div className="bg-[#0A0A0B]">
+        <div className="bg-[#0A0A0B] pointer-events-auto">
           <Nav />
           <Hero />
           <TechMarquee />
